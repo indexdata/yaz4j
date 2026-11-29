@@ -36,10 +36,11 @@ jobs:
           distribution: temurin
           cache: maven
 
+      # The yaz package provides yaz-ztest, which the tests run as a server.
       - name: Install YAZ and SWIG
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends libyaz-dev swig
+          sudo apt-get install --yes --no-install-recommends libyaz-dev yaz swig
 
       - name: Test queries without initializing a connection first
         run: mvn --batch-mode --no-transfer-progress -Dtest=QueryTest test

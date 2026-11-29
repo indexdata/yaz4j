@@ -5,35 +5,34 @@ import static org.junit.Assert.*;
 import org.yaz4j.exception.*;
 import java.util.List;
 import java.util.logging.Logger;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @SuppressWarnings("deprecation")
 public class ConnectionTest {
 
   static Logger logger = Logger.getLogger("ConnectionTest");
 
+  static final String DUMMY_SUTRS = "This is dummy SUTRS record number ";
+
   @Test
   public void testConnectionScan() {
-    try (Connection con = new Connection("z3950.indexdata.com:210/gils", 0)) {
+    try (Connection con = new Connection(TestServer.zurl(), 0)) {
       assertNotNull(con);
       con.setSyntax("sutrs");
       con.connect();
-      ScanSet s = con.scan(new PrefixQuery("@attr 1=4 utah"));
+      // yaz-ztest scans the terms in its dummy-words file
+      ScanSet s = con.scan(new PrefixQuery("@attr 1=4 value"));
       assertNotNull(s);
-      assertEquals(s.getSize(), 9);
+      assertEquals(20, s.getSize());
       ScanTerm rec = s.get(0);
       assertNotNull(rec);
-      String term = rec.getTerm();
-      long occur = rec.getOccurences();
-      assertEquals("utah", term);
-      assertEquals(9, occur);
+      assertEquals("VALUE", rec.getTerm());
+      assertEquals(39, rec.getOccurences());
       // read scan entries check that they are sorted
       String p = "";
       for (ScanTerm r : s) {
         assertNotNull(r);
-        String term1 = r.getTerm();
-        assertTrue(p.compareTo(term1) < 0);
+        String term = r.getTerm();
+        assertTrue(p.compareTo(term) < 0);
         p = term;
       }
     } catch (ZoomException ze) {
@@ -43,38 +42,27 @@ public class ConnectionTest {
 
   @Test
   public void testConnectionSorting() {
-    try (Connection con = new Connection("z3950.indexdata.com:210/gils", 0)) {
+    try (Connection con = new Connection(TestServer.zurl(), 0)) {
       assertNotNull(con);
       con.setSyntax("sutrs");
       con.connect();
-      ResultSet s = con.search("@attr 1=4 utah", Connection.QueryType.PrefixQuery);
+      ResultSet s = con.search("@attr 1=4 9", Connection.QueryType.PrefixQuery);
       assertNotNull(s);
       assertEquals(s.getHitCount(), 9);
 
-      // dig title out of our SUTRS records originating from GRS-1
-      Pattern MY_PATTERN = Pattern.compile("title:\\s*(.*)\\n");
 
       for (Record r : s) {
         assertNotNull(r);
-        String content = new String(r.getContent());
-        Matcher m = MY_PATTERN.matcher(content);
-        assertTrue(m.find());
-        String title = m.group(1);
-        logger.fine("TITLE=" + title);
+        assertTrue(new String(r.getContent()).startsWith(DUMMY_SUTRS));
         assertEquals("SUTRS", r.getSyntax());
       }
+      // yaz-ztest accepts sort requests but does not sort, so this only
+      // checks that the request succeeds
       s.sort("yaz", "1=4 <i");
-      logger.fine("sorted ones");
       List<Record> all = s.getRecords(0, (int) s.getHitCount());
-      String p = "";
+      assertEquals(9, all.size());
       for (Record r : all) {
-        String content = new String(r.getContent());
-        Matcher m = MY_PATTERN.matcher(content);
-        assertTrue(m.find());
-        String title = m.group(1);
-        logger.fine("TITLE=" + title);
-        assertTrue(p.compareTo(title) <= 0);
-        p = title;
+        assertTrue(new String(r.getContent()).startsWith(DUMMY_SUTRS));
       }
       s.close();
     } catch (ZoomException ze) {
@@ -84,31 +72,24 @@ public class ConnectionTest {
 
   @Test
   public void testConnectionSortBy() {
-    try (Connection con = new Connection("z3950.indexdata.com:210/gils", 0)) {
+    try (Connection con = new Connection(TestServer.zurl(), 0)) {
       assertNotNull(con);
       con.setSyntax("sutrs");
       con.connect();
-      Query query = new PrefixQuery("@attr 1=4 utah");
+      Query query = new PrefixQuery("@attr 1=4 9");
       query.sortBy("z3950", "1=4 <i");
 
       ResultSet s = con.search(query);
       assertNotNull(s);
       assertEquals(s.getHitCount(), 9);
 
-      // dig title out of our SUTRS records originating from GRS-1
-      Pattern MY_PATTERN = Pattern.compile("title:\\s*(.*)\\n");
 
-      logger.fine("sorted ones");
+      // yaz-ztest does not sort, so this only checks that the search with
+      // a sort specification succeeds
       List<Record> all = s.getRecords(0, (int) s.getHitCount());
-      String p = "";
+      assertEquals(9, all.size());
       for (Record r : all) {
-        String content = new String(r.getContent());
-        Matcher m = MY_PATTERN.matcher(content);
-        assertTrue(m.find());
-        String title = m.group(1);
-        logger.fine("TITLE=" + title);
-        assertTrue(p.compareTo(title) <= 0);
-        p = title;
+        assertTrue(new String(r.getContent()).startsWith(DUMMY_SUTRS));
       }
     } catch (ZoomException ze) {
       fail(ze.getMessage());
@@ -117,14 +98,16 @@ public class ConnectionTest {
 
   @Test
   public void recordError() {
-    try (Connection con = new Connection("z3950.indexdata.com/gils", 0)) {
+    try (Connection con = new Connection(TestServer.zurl(), 0)) {
       assertNotNull(con);
       String failMessage = "";
       ZoomException error = null;
       try {
-        con.setSyntax("postscript"); // target does not support this syntax
+        // yaz-ztest returns PostScript records from part.N.ps files in its
+        // working directory, and a surrogate diagnostic if there is none
+        con.setSyntax("postscript");
         con.connect();
-        ResultSet s = con.search(new PrefixQuery("@attr 1=4 utah"));
+        ResultSet s = con.search(new PrefixQuery("@attr 1=4 9"));
         assertNotNull(s);
         assertEquals(9, s.getHitCount());
         s.getRecord(0);
@@ -132,22 +115,22 @@ public class ConnectionTest {
         error = ze;
         failMessage = ze.getMessage();
       }
-      assertEquals("Record exception, code 238 "
-        + "(Bib-1: Record not available in requested syntax)", failMessage);
+      assertEquals("Record exception, code 14 "
+        + "(Bib-1: System error in presenting records)", failMessage);
       assertNotNull(error);
-      assertEquals(238, error.getCode());
+      assertEquals(14, error.getCode());
       assertEquals("Bib-1", error.getDiagnosticSet());
     }
   }
 
   @Test
   public void testRecords() {
-    try (Connection con = new Connection("z3950.indexdata.com:210/gils", 0)) {
+    try (Connection con = new Connection(TestServer.zurl(), 0)) {
       assertNotNull(con);
       try {
         con.setSyntax("usmarc");
         con.connect();
-        ResultSet s = con.search(new PrefixQuery("@attr 1=4 utah"));
+        ResultSet s = con.search(new PrefixQuery("@attr 1=4 9"));
         assertNotNull(s);
         assertEquals(9, s.getHitCount());
         Record record1 = s.getRecord(0);
@@ -165,33 +148,35 @@ public class ConnectionTest {
   @Test
   public void connectionFailsConnectPort0() {
     String msg = "";
-    try (Connection con = new Connection("z3950.indexdata.com:211", 0)) {
+    String hostPort = "127.0.0.1:" + TestServer.closedPort();
+    try (Connection con = new Connection(hostPort, 0)) {
       assertNotNull(con);
       con.option("timeout", "1");
       con.connect();
     } catch (ZoomException ze) {
       msg = ze.getMessage();
     }
-    assertTrue(msg.contains("z3950.indexdata.com:211"));
+    assertTrue(msg, msg.contains(hostPort));
   }
 
   @Test
-  public void connectionFailsConnecPort211() {
+  public void connectionFailsConnectSeparatePort() {
     String msg = "";
-    try (Connection con = new Connection("z3950.indexdata.com", 211)) {
+    int port = TestServer.closedPort();
+    try (Connection con = new Connection("127.0.0.1", port)) {
       assertNotNull(con);
       con.option("timeout", "1");
       con.connect();
     } catch (ZoomException ze) {
       msg = ze.getMessage();
     }
-    assertTrue(msg.contains("z3950.indexdata.com:211"));
+    assertTrue(msg, msg.contains("127.0.0.1:" + port));
   }
 
   @Test
   public void connectionFailsSearchBadQuery() {
     String msg = "";
-    try (Connection con = new Connection("z3950.indexdata.com:210/gils", 0)) {
+    try (Connection con = new Connection(TestServer.zurl(), 0)) {
       con.search(null, Connection.QueryType.PrefixQuery);
     } catch (IllegalArgumentException | ZoomException e) {
       msg = e.getMessage();
@@ -202,7 +187,7 @@ public class ConnectionTest {
   @Test
   public void connectionFailsSearchBadQueryType() {
     String msg = "";
-    try (Connection con = new Connection("z3950.indexdata.com:210/gils", 0)) {
+    try (Connection con = new Connection(TestServer.zurl(), 0)) {
       con.search("utah", null);
     } catch (IllegalArgumentException | ZoomException e) {
       msg = e.getMessage();
@@ -213,7 +198,7 @@ public class ConnectionTest {
   @Test
   public void connectionFailsSearchBadQueryObject() {
     String msg = "";
-    try (Connection con = new Connection("z3950.indexdata.com:210/gils", 0)) {
+    try (Connection con = new Connection(TestServer.zurl(), 0)) {
       con.search(null);
     } catch (IllegalArgumentException|ZoomException e) {
       msg = e.getMessage();
@@ -224,7 +209,7 @@ public class ConnectionTest {
   @Test
   public void connectionFailsScanBadQueryString() {
     String msg = "";
-    try (Connection con = new Connection("z3950.indexdata.com:210/gils", 0)) {
+    try (Connection con = new Connection(TestServer.zurl(), 0)) {
       con.scan((String) null);
     } catch (IllegalArgumentException|ZoomException e) {
       msg = e.getMessage();
@@ -235,7 +220,7 @@ public class ConnectionTest {
   @Test
   public void connectionFailsScanBadQueryObject() {
     String msg = "";
-    try (Connection con = new Connection("z3950.indexdata.com:210/gils", 0)) {
+    try (Connection con = new Connection(TestServer.zurl(), 0)) {
       con.scan((Query) null);
     } catch (IllegalArgumentException|ZoomException e) {
       msg = e.getMessage();
@@ -256,7 +241,7 @@ public class ConnectionTest {
 
   @Test
   public void connectionClosed() {
-    Connection con = new Connection("z3950.indexdata.com:210/gils", 0);
+    Connection con = new Connection(TestServer.zurl(), 0);
     con.close();
     String msg = "";
     try {
@@ -272,7 +257,7 @@ public class ConnectionTest {
   @Test
   public void connectionOptionInvalid1() {
     String msg = "";
-    try (Connection con = new Connection("z3950.indexdata.com:210/gils", 0)) {
+    try (Connection con = new Connection(TestServer.zurl(), 0)) {
       con.option(null, null);
     } catch (IllegalArgumentException e) {
       msg = e.getMessage();
@@ -283,7 +268,7 @@ public class ConnectionTest {
   @Test
   public void connectionOptionInvalid2() {
     String msg = "";
-    try (Connection con = new Connection("z3950.indexdata.com:210/gils", 0)) {
+    try (Connection con = new Connection(TestServer.zurl(), 0)) {
       con.option(null);
     } catch (IllegalArgumentException e) {
       msg = e.getMessage();
@@ -293,7 +278,7 @@ public class ConnectionTest {
 
   @Test
   public void connectionOptionGetSet() {
-    try (Connection con = new Connection("z3950.indexdata.com:210/gils", 0)) {
+    try (Connection con = new Connection(TestServer.zurl(), 0)) {
       assertNull(con.option("v1"));
       con.option("n1", "v1");
       assertEquals("v1", con.option("n1"));

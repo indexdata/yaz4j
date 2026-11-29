@@ -84,6 +84,11 @@ After running `mvn install`, the result is the Java
 archive `target/yaz4j-VERSION.jar` and a shared object (JNI) in
 directory `target/native`.
 
+The tests start YAZ's test server, `yaz-ztest`, on a free local port,
+so they don't need network access. `yaz-ztest` is part of YAZ and must
+be on the `PATH`; on Debian and Ubuntu it is in the `yaz` package. Use
+`mvn -DskipTests install` to build without it.
+
 As an option, the shared object may be bundled with the JAR file.
 Thus, the jar can be distributed as self-contained - provided that the
 platform is the same. Enable this by selecting profile `bundle` with

@@ -12,7 +12,7 @@ public class RecordTest {
 
   @Before
   public void before() {
-    con = new Connection("z3950.indexdata.com/gils", 0);
+    con = new Connection(TestServer.zurl(), 0);
   }
 
   @After
@@ -24,7 +24,7 @@ public class RecordTest {
   public void recordsClosing() throws ZoomException {
     con.connect();
     con.setSyntax("sutrs");
-    ResultSet search = con.search(new PrefixQuery("@attr 1=4 utah"));
+    ResultSet search = con.search(new PrefixQuery("@attr 1=4 9"));
     Record record = search.getRecord(0);
     record.close();
     String msg = null;
@@ -38,7 +38,7 @@ public class RecordTest {
     Record record2 = record.clone();
     record.close();
     Assert.assertEquals("SUTRS", record2.getSyntax());
-    Assert.assertEquals("gils", record2.getDatabase());
+    Assert.assertEquals("Default", record2.getDatabase());
     Assert.assertEquals("SUTRS", new String(record2.get("syntax")));
     Assert.assertEquals(record2.render(), new String(record2.get("render")));
     Assert.assertArrayEquals(new byte[0], record2.get("ext"));

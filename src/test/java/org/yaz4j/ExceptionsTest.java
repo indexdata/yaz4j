@@ -10,7 +10,7 @@ public class ExceptionsTest {
   @Test
   public void testNullPointers4() {
     try {
-      Connection conn = new Connection("z3950.indexdata.com:210/gils", 0);
+      Connection conn = new Connection(TestServer.zurl(), 0);
       conn.setSyntax("sutrs");
       conn.connect();
       ResultSet s = conn.search(new CQLQuery(null));
@@ -25,7 +25,7 @@ public class ExceptionsTest {
   @Test
   public void testNullPointers5() {
     try {
-      Connection conn = new Connection("z3950.indexdata.com:210/gils", 0);
+      Connection conn = new Connection(TestServer.zurl(), 0);
       conn.setSyntax("sutrs");
       conn.connect();
       ResultSet s = conn.search(new PrefixQuery(null));
@@ -40,7 +40,7 @@ public class ExceptionsTest {
   @Test
   public void testNullPointers15() {
     try {
-      Connection conn = new Connection("z3950.indexdata.com:210/gils", 0);
+      Connection conn = new Connection(TestServer.zurl(), 0);
       conn.setSyntax("sutrs");
       conn.connect();
       ResultSet s = conn.search(new PrefixQuery("@attr 1=4 water"));
@@ -56,7 +56,7 @@ public class ExceptionsTest {
   @Test
   public void testNullPointers16() {
     try {
-      Connection conn = new Connection("z3950.indexdata.com:210/gils", 0);
+      Connection conn = new Connection(TestServer.zurl(), 0);
       conn.setSyntax("sutrs");
       conn.connect();
       ResultSet s = conn.search(new PrefixQuery("@attr 1=4 water"));
@@ -72,7 +72,7 @@ public class ExceptionsTest {
   @Test
   public void testNullPointers17() {
     try {
-      Connection conn = new Connection("z3950.indexdata.com:210/gils", 0);
+      Connection conn = new Connection(TestServer.zurl(), 0);
       conn.setSyntax("sutrs");
       conn.connect();
       ResultSet s = conn.search(new PrefixQuery("@attr 1=4 water"));
@@ -89,7 +89,7 @@ public class ExceptionsTest {
   @Test
   public void testRecordUnknownType() {
     try {
-      Connection conn = new Connection("z3950.indexdata.com:210/gils", 0);
+      Connection conn = new Connection(TestServer.zurl(), 0);
       conn.setSyntax("sutrs");
       conn.connect();
       ResultSet s = conn.search(new PrefixQuery("@attr 1=4 water"));
@@ -105,7 +105,7 @@ public class ExceptionsTest {
   @Test
   public void testNullPointers19() {
     try {
-      ConnectionExtended conn = new ConnectionExtended("z3950.indexdata.com:210/gils", 0);
+      ConnectionExtended conn = new ConnectionExtended(TestServer.zurl(), 0);
       conn.setSyntax("sutrs");
       conn.connect();
       Package p = conn.getPackage(null);
@@ -120,7 +120,7 @@ public class ExceptionsTest {
   @Test
   public void testPackageOptionValueNull() {
     try {
-      ConnectionExtended conn = new ConnectionExtended("z3950.indexdata.com:210/gils", 0);
+      ConnectionExtended conn = new ConnectionExtended(TestServer.zurl(), 0);
       conn.setSyntax("sutrs");
       conn.connect();
       Package p = conn.getPackage("some");
@@ -133,7 +133,7 @@ public class ExceptionsTest {
   @Test
   public void testPackageNameNull() {
     try {
-      ConnectionExtended conn = new ConnectionExtended("z3950.indexdata.com:210/gils", 0);
+      ConnectionExtended conn = new ConnectionExtended(TestServer.zurl(), 0);
       conn.setSyntax("sutrs");
       conn.connect();
       Package p = conn.getPackage("some");
@@ -148,46 +148,69 @@ public class ExceptionsTest {
 
   @Test
   public void bib1DiagnosticWithAdditionalInfo() {
-    try (Connection conn = new Connection("z3950.indexdata.com:210/gils", 0)) {
+    // yaz-ztest only serves the Default, db* and Slow databases
+    try (Connection conn = new Connection(TestServer.hostPort() + "/nosuchdb", 0)) {
       conn.connect();
-      conn.search(new PrefixQuery("@attr 1=9999 foo"));
+      conn.search(new PrefixQuery("@attr 1=4 9"));
       fail("search should fail");
     } catch (ZoomException ze) {
       assertTrue(ze instanceof Bib1Exception);
-      assertEquals("Bib1Exception: Error Code = 114 (UnsupportedUseAttribute): 9999",
+      assertEquals("Bib1Exception: Error Code = 109 (DatabaseUnavailable): nosuchdb",
         ze.getMessage());
-      assertEquals(114, ze.getCode());
+      assertEquals(109, ze.getCode());
       assertEquals("Bib-1", ze.getDiagnosticSet());
-      assertEquals("9999", ze.getAdditionalInfo());
+      assertEquals("nosuchdb", ze.getAdditionalInfo());
     }
   }
 
   @Test
   public void sruDiagnostic() {
-    try (Connection conn = new Connection("http://z3950.indexdata.com:210/gils", 0)) {
+    // The SRU server rejects the unknown URL parameter foo
+    String url = "http://" + TestServer.hostPort() + "/Default?foo=1";
+    try (Connection conn = new Connection(url, 0)) {
       conn.option("sru", "get");
       conn.connect();
-      conn.search(new CQLQuery("utah"));
+      conn.search(new CQLQuery("9"));
       fail("search should fail");
     } catch (ZoomException ze) {
       // Still a Bib1Exception, for compatibility with earlier releases.
       assertTrue(ze instanceof Bib1Exception);
-      assertEquals("SRU diagnostic: Error Code = 11 (Unsupported query type)",
+      assertEquals("SRU diagnostic: Error Code = 8 (Unsupported parameter): foo",
         ze.getMessage());
-      assertEquals(11, ze.getCode());
+      assertEquals(8, ze.getCode());
       assertEquals("info:srw/diagnostic/1", ze.getDiagnosticSet());
+      assertEquals("foo", ze.getAdditionalInfo());
+    }
+  }
+
+  @Test
+  public void httpError() {
+    // yaz-ztest answers SRU requests for unknown databases with 404
+    String url = "http://" + TestServer.hostPort() + "/nosuchdb";
+    try (Connection conn = new Connection(url, 0)) {
+      conn.option("sru", "get");
+      conn.connect();
+      conn.search(new CQLQuery("9"));
+      fail("search should fail");
+    } catch (ZoomException ze) {
+      // Still a Bib1Exception, for compatibility with earlier releases.
+      assertTrue(ze instanceof Bib1Exception);
+      assertEquals("HTTP error: Error Code = 404 (Not Found)", ze.getMessage());
+      assertEquals(404, ze.getCode());
+      assertEquals("HTTP", ze.getDiagnosticSet());
       assertNull(ze.getAdditionalInfo());
     }
   }
 
   @Test
   public void connectionError() {
-    try (Connection conn = new Connection("localhost:1", 0)) {
+    String hostPort = "127.0.0.1:" + TestServer.closedPort();
+    try (Connection conn = new Connection(hostPort, 0)) {
       conn.connect();
       fail("connect should fail");
     } catch (ZoomException ze) {
       assertTrue(ze instanceof ConnectionUnavailableException);
-      assertEquals("Connection could not be made to localhost:1", ze.getMessage());
+      assertEquals("Connection could not be made to " + hostPort, ze.getMessage());
       assertEquals(10000, ze.getCode());
       assertEquals("ZOOM", ze.getDiagnosticSet());
     }
