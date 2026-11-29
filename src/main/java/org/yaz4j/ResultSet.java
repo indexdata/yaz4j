@@ -76,9 +76,9 @@ public class ResultSet implements Closeable, Iterable<Record> {
     if (nativeRecord == null) {
       return null;
     }
-    int errorCode = yaz4jlib.ZOOM_record_error(nativeRecord, null, null, null);
-    if (errorCode != 0) {
-      throw new ZoomException("Record exception, code " + errorCode);
+    ZoomException recordError = ExceptionUtil.getRecordError(nativeRecord);
+    if (recordError != null) {
+      throw recordError;
     }
     Record record = new Record(nativeRecord);
     records.add(record);
@@ -109,9 +109,9 @@ public class ResultSet implements Closeable, Iterable<Record> {
         if (nativeRecord == null) {
           continue;
         }
-        int errorCode = yaz4jlib.ZOOM_record_error(nativeRecord, null, null, null);
-        if (errorCode != 0) {
-          throw new ZoomException("Record exception, code " + errorCode);
+        ZoomException recordError = ExceptionUtil.getRecordError(nativeRecord);
+        if (recordError != null) {
+          throw recordError;
         }
         Record record = new Record(nativeRecord);
         records.add(record);

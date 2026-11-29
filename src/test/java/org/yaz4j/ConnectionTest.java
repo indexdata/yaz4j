@@ -120,6 +120,7 @@ public class ConnectionTest {
     try (Connection con = new Connection("z3950.indexdata.com/gils", 0)) {
       assertNotNull(con);
       String failMessage = "";
+      ZoomException error = null;
       try {
         con.setSyntax("postscript"); // target does not support this syntax
         con.connect();
@@ -128,9 +129,14 @@ public class ConnectionTest {
         assertEquals(9, s.getHitCount());
         s.getRecord(0);
       } catch (ZoomException ze) {
+        error = ze;
         failMessage = ze.getMessage();
       }
-      assertEquals("Record exception, code 238", failMessage);
+      assertEquals("Record exception, code 238 "
+        + "(Bib-1: Record not available in requested syntax)", failMessage);
+      assertNotNull(error);
+      assertEquals(238, error.getCode());
+      assertEquals("Bib-1", error.getDiagnosticSet());
     }
   }
 

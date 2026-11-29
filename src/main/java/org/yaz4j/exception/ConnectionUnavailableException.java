@@ -11,4 +11,9 @@ public class ConnectionUnavailableException extends ZoomException {
   public ConnectionUnavailableException(String message) {
     super(message);
   }
+
+  public ConnectionUnavailableException(String message, int code, String diagnosticSet,
+    String additionalInfo) {
+    super(message, code, diagnosticSet, additionalInfo);
+  }
 }

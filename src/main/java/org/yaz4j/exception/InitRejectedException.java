@@ -9,4 +9,9 @@ public class InitRejectedException extends ZoomException {
   public InitRejectedException(String message) {
     super(message);
   }
+
+  public InitRejectedException(String message, int code, String diagnosticSet,
+    String additionalInfo) {
+    super(message, code, diagnosticSet, additionalInfo);
+  }
 }

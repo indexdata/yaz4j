@@ -11,4 +11,9 @@ public class ConnectionTimeoutException extends ZoomException {
   public ConnectionTimeoutException(String message) {
     super(message);
   }
+
+  public ConnectionTimeoutException(String message, int code, String diagnosticSet,
+    String additionalInfo) {
+    super(message, code, diagnosticSet, additionalInfo);
+  }
 }
