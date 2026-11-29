@@ -1,3 +1,36 @@
+--- 1.7.0 2026/11/29
+
+* Fix a native memory leak in ConnectionExtended.getPackage: the options
+object passed to ZOOM_connection_package was never released. YAZ-960
+
+* Fix a native memory leak in ResultSet.getRecords: the array of record
+pointers was never freed, including when the method threw. YAZ-961
+
+* Report the diagnostic set and additional information in exceptions.
+SRU diagnostics were described with the Bib-1 text for the same number,
+HTTP errors and ZOOM errors 10011-10018 as "Unknown Error", and the
+additional information was always dropped. YAZ-962
+  - ZoomException has new getCode(), getDiagnosticSet() and
+    getAdditionalInfo() methods.
+  - Messages append the additional information, e.g.
+    "Bib1Exception: Error Code = 114 (UnsupportedUseAttribute): 9999".
+    Bib-1 codes missing from yaz4j's table use YAZ's description.
+  - SRU and HTTP errors are described as such, e.g. "SRU diagnostic:
+    Error Code = 16 (Unsupported index)", and are still thrown as
+    Bib1Exception, so existing catch blocks behave the same.
+  - CQL and CCL errors (ZOOM 10011-10014) are thrown as
+    InvalidQueryException and other ZOOM errors as
+    ZoomImplementationException instead of Bib1Exception.
+  - Record diagnostics include YAZ's message and diagnostic set, e.g.
+    "Record exception, code 14 (Bib-1: System error in presenting
+    records)".
+Code that compares exception messages exactly may need updating.
+
+* Run the tests against a local yaz-ztest instead of public servers, so
+the build no longer needs network access. yaz-ztest, part of YAZ, must
+be on the PATH; on Debian and Ubuntu it is in the yaz package, which is
+added to the Debian build dependencies. YAZ-963
+
 --- 1.6.1 2026/11/23
 
 * Fix native library initialization when queries are used before a
