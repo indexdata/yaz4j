@@ -97,26 +97,31 @@ public class ResultSet implements Closeable, Iterable<Record> {
     check();
     List<Record> out = new ArrayList<Record>(count);
     SWIGTYPE_p_p_ZOOM_record_p recs = yaz4jlib.new_zoomRecordArray(count);
-    yaz4jlib.ZOOM_resultset_records(resultSet, recs, start, count);
-    ZoomException err = conn.getZoomException();
-    if (err != null) { 
-      throw err;
-    }
-    for (int i = 0; i < count; i++) {
-      SWIGTYPE_p_ZOOM_record_p nativeRecord =
-        yaz4jlib.zoomRecordArray_getitem(recs, i);
-      if (nativeRecord == null) {
-        continue;
+    try {
+      yaz4jlib.ZOOM_resultset_records(resultSet, recs, start, count);
+      ZoomException err = conn.getZoomException();
+      if (err != null) {
+        throw err;
       }
-      int errorCode = yaz4jlib.ZOOM_record_error(nativeRecord, null, null, null);
-      if (errorCode != 0) {
-        throw new ZoomException("Record exception, code " + errorCode);
+      for (int i = 0; i < count; i++) {
+        SWIGTYPE_p_ZOOM_record_p nativeRecord =
+          yaz4jlib.zoomRecordArray_getitem(recs, i);
+        if (nativeRecord == null) {
+          continue;
+        }
+        int errorCode = yaz4jlib.ZOOM_record_error(nativeRecord, null, null, null);
+        if (errorCode != 0) {
+          throw new ZoomException("Record exception, code " + errorCode);
+        }
+        Record record = new Record(nativeRecord);
+        records.add(record);
+        out.add(record);
       }
-      Record record = new Record(nativeRecord);
-      records.add(record);
-      out.add(record);
+      return out;
+    } finally {
+      // The array only holds pointers; the records belong to the result set.
+      yaz4jlib.delete_zoomRecordArray(recs);
     }
-    return out;
   }
 
   @Override
