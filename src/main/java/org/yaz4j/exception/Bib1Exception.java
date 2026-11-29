@@ -11,4 +11,9 @@ public class Bib1Exception extends ZoomException {
   public Bib1Exception(String message) {
     super(message);
   }
+
+  public Bib1Exception(String message, int code, String diagnosticSet,
+    String additionalInfo) {
+    super(message, code, diagnosticSet, additionalInfo);
+  }
 }

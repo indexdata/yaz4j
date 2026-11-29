@@ -11,4 +11,9 @@ public class ZoomImplementationException extends ZoomException {
   public ZoomImplementationException(String message) {
     super(message);
   }
+
+  public ZoomImplementationException(String message, int code, String diagnosticSet,
+    String additionalInfo) {
+    super(message, code, diagnosticSet, additionalInfo);
+  }
 }

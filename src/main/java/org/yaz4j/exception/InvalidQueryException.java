@@ -11,4 +11,9 @@ public class InvalidQueryException extends ZoomException {
   public InvalidQueryException(String message) {
     super(message);
   }
+
+  public InvalidQueryException(String message, int code, String diagnosticSet,
+    String additionalInfo) {
+    super(message, code, diagnosticSet, additionalInfo);
+  }
 }

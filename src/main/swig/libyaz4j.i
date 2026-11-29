@@ -18,6 +18,7 @@
 	%include "cpointer.i"
 	%pointer_functions(int, intp);
 	%pointer_functions(size_t, size_tp);
+	%pointer_functions(char *, charpp);
 	%include "carrays.i"
 	%array_functions(ZOOM_record, zoomRecordArray);
 	%typemap(jni) CharStarByteArray "jbyteArray"
