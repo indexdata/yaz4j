@@ -5,11 +5,8 @@
  */
 package org.yaz4j;
 
+import java.lang.foreign.MemorySegment;
 import org.yaz4j.exception.*;
-import org.yaz4j.jni.SWIGTYPE_p_ZOOM_connection_p;
-import org.yaz4j.jni.SWIGTYPE_p_ZOOM_record_p;
-import org.yaz4j.jni.SWIGTYPE_p_p_char;
-import org.yaz4j.jni.yaz4jlib;
 
 /**
  * Utility class to map ZOOM errors into ZoomExceptions
@@ -25,17 +22,17 @@ class ExceptionUtil {
   // What Bib1Diagnostic returns for codes missing from its table
   private static final String UNKNOWN_BIB1 = Bib1Diagnostic.getError(-1);
 
-  static ZoomException getError(SWIGTYPE_p_ZOOM_connection_p zoomConnection,
+  static ZoomException getError(MemorySegment zoomConnection,
     String host, int port) {
-    int errorCode = yaz4jlib.ZOOM_connection_errcode(zoomConnection);
-    if (errorCode == yaz4jlib.ZOOM_ERROR_NONE) {
+    int errorCode = ZoomNative.connectionErrcode(zoomConnection);
+    if (errorCode == ZoomNative.ZOOM_ERROR_NONE) {
       return null;
     }
     String fHost = host + (port == 0 ? "" : ":" + port);
     return getError(errorCode,
-      emptyToNull(yaz4jlib.ZOOM_connection_errmsg(zoomConnection)),
-      emptyToNull(yaz4jlib.ZOOM_connection_addinfo(zoomConnection)),
-      emptyToNull(yaz4jlib.ZOOM_connection_diagset(zoomConnection)),
+      emptyToNull(ZoomNative.connectionErrmsg(zoomConnection)),
+      emptyToNull(ZoomNative.connectionAddinfo(zoomConnection)),
+      emptyToNull(ZoomNative.connectionDiagset(zoomConnection)),
       fHost);
   }
 
@@ -54,49 +51,49 @@ class ExceptionUtil {
         + name + ")" + suffix(addinfo);
       return new Bib1Exception(message, errorCode, diagset, addinfo);
     }
-    // SRU and HTTP errors are reported as Bib1Exception for compatibility
-    // with earlier releases; getDiagnosticSet() tells them apart.
-    String label;
-    if (SRU_SET.equals(diagset)) {
-      label = "SRU diagnostic";
-    } else if (HTTP_SET.equals(diagset)) {
-      label = "HTTP error";
-    } else {
-      label = "Diagnostic set " + diagset;
-    }
-    String message = label + ": Error Code = " + errorCode
+    String detail = ": Error Code = " + errorCode
       + (errMsg == null ? "" : " (" + errMsg + ")") + suffix(addinfo);
-    return new Bib1Exception(message, errorCode, diagset, addinfo);
+    if (SRU_SET.equals(diagset)) {
+      return new SRUDiagnosticException("SRU diagnostic" + detail, errorCode,
+        diagset, addinfo);
+    }
+    if (HTTP_SET.equals(diagset)) {
+      return new HTTPException("HTTP error" + detail, errorCode, diagset,
+        addinfo);
+    }
+    // Other Z39.50 diagnostic sets
+    return new Bib1Exception("Diagnostic set " + diagset + detail, errorCode,
+      diagset, addinfo);
   }
 
   private static ZoomException getZoomError(int errorCode, String errMsg,
     String addinfo, String fHost) {
     String message;
     switch (errorCode) {
-      case yaz4jlib.ZOOM_ERROR_CONNECT:
+      case ZoomNative.ZOOM_ERROR_CONNECT:
         // The additional information is the host, already in the message.
         message = String.format("Connection could not be made to %s", fHost);
         return new ConnectionUnavailableException(message, errorCode,
           ZOOM_SET, addinfo);
-      case yaz4jlib.ZOOM_ERROR_INVALID_QUERY:
+      case ZoomNative.ZOOM_ERROR_INVALID_QUERY:
         message = "The query requested is not valid or not supported"
           + suffix(addinfo);
         return new InvalidQueryException(message, errorCode, ZOOM_SET,
           addinfo);
-      case yaz4jlib.ZOOM_ERROR_CQL_PARSE:
-      case yaz4jlib.ZOOM_ERROR_CQL_TRANSFORM:
-      case yaz4jlib.ZOOM_ERROR_CCL_CONFIG:
-      case yaz4jlib.ZOOM_ERROR_CCL_PARSE:
+      case ZoomNative.ZOOM_ERROR_CQL_PARSE:
+      case ZoomNative.ZOOM_ERROR_CQL_TRANSFORM:
+      case ZoomNative.ZOOM_ERROR_CCL_CONFIG:
+      case ZoomNative.ZOOM_ERROR_CCL_PARSE:
         message = "The query requested is not valid or not supported"
           + suffix(errMsg) + suffix(addinfo);
         return new InvalidQueryException(message, errorCode, ZOOM_SET,
           addinfo);
-      case yaz4jlib.ZOOM_ERROR_INIT:
+      case ZoomNative.ZOOM_ERROR_INIT:
         message = String.format("Server %s rejected our init request", fHost)
           + suffix(addinfo);
         return new InitRejectedException(message, errorCode, ZOOM_SET,
           addinfo);
-      case yaz4jlib.ZOOM_ERROR_TIMEOUT:
+      case ZoomNative.ZOOM_ERROR_TIMEOUT:
         message = String.format("Server %s timed out handling our request",
           fHost) + suffix(addinfo);
         return new ConnectionTimeoutException(message, errorCode, ZOOM_SET,
@@ -116,24 +113,14 @@ class ExceptionUtil {
    * Returns the surrogate diagnostic of a record as an exception.
    * @return the exception, or null if the record is not a diagnostic
    */
-  static ZoomException getRecordError(SWIGTYPE_p_ZOOM_record_p record) {
-    if (yaz4jlib.ZOOM_record_error(record, null, null, null) == 0) {
+  static ZoomException getRecordError(MemorySegment record) {
+    if (ZoomNative.recordError(record) == 0) {
       return null;
     }
-    SWIGTYPE_p_p_char msg = yaz4jlib.new_charpp();
-    SWIGTYPE_p_p_char addinfo = yaz4jlib.new_charpp();
-    SWIGTYPE_p_p_char diagset = yaz4jlib.new_charpp();
-    try {
-      int errorCode = yaz4jlib.ZOOM_record_error(record, msg, addinfo, diagset);
-      String errMsg = emptyToNull(yaz4jlib.charpp_value(msg));
-      String add = emptyToNull(yaz4jlib.charpp_value(addinfo));
-      String set = emptyToNull(yaz4jlib.charpp_value(diagset));
-      return getRecordError(errorCode, errMsg, add, set);
-    } finally {
-      yaz4jlib.delete_charpp(msg);
-      yaz4jlib.delete_charpp(addinfo);
-      yaz4jlib.delete_charpp(diagset);
-    }
+    String[] details = new String[3];
+    int errorCode = ZoomNative.recordError(record, details);
+    return getRecordError(errorCode, emptyToNull(details[0]),
+      emptyToNull(details[1]), emptyToNull(details[2]));
   }
 
   static ZoomException getRecordError(int errorCode, String errMsg,

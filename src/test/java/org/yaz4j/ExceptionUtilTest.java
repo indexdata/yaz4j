@@ -58,7 +58,7 @@ public class ExceptionUtilTest {
   public void sru() {
     ZoomException e = error(16, "Unsupported index", "dc.foo",
       "info:srw/diagnostic/1");
-    assertEquals(Bib1Exception.class, e.getClass());
+    assertEquals(SRUDiagnosticException.class, e.getClass());
     assertEquals("SRU diagnostic: Error Code = 16 (Unsupported index): dc.foo",
       e.getMessage());
     assertDetails(e, 16, "info:srw/diagnostic/1", "dc.foo");
@@ -67,13 +67,14 @@ public class ExceptionUtilTest {
   @Test
   public void sruUnknownToYaz() {
     ZoomException e = error(9999, null, null, "info:srw/diagnostic/1");
+    assertEquals(SRUDiagnosticException.class, e.getClass());
     assertEquals("SRU diagnostic: Error Code = 9999", e.getMessage());
   }
 
   @Test
   public void http() {
     ZoomException e = error(401, "Unauthorized", null, "HTTP");
-    assertEquals(Bib1Exception.class, e.getClass());
+    assertEquals(HTTPException.class, e.getClass());
     assertEquals("HTTP error: Error Code = 401 (Unauthorized)", e.getMessage());
     assertDetails(e, 401, "HTTP", null);
   }
