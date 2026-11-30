@@ -1,5 +1,0 @@
-NAME=yaz4j
-DEBIAN_DIST="trixie"
-UBUNTU_DIST="jammy noble resolute"
-VERSION=1.7.0
-DEB_TARGETS=amd64

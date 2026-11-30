@@ -38,12 +38,13 @@ Bib1Exception for these errors, so code that catches Bib1Exception no
 longer catches them; catch ZoomException, or the new classes, instead.
 Bib1Exception is now thrown only for Z39.50 diagnostics.
 
-* Remove the libyaz4j Debian package. The yaz4j package is now
-architecture independent and depends on the YAZ runtime library and on
-the default Java runtime if it is Java 22 or later, or otherwise on any
-Java 22 or later runtime. Build packages with the newest installed
-OpenJDK, which must be Java 22 or later. Stop building packages for
-Debian bookworm, which does not provide Java 22 or later.
+* Stop packaging yaz4j for Debian and Ubuntu. yaz4j no longer has a
+native component, so applications get it from Index Data's Maven
+repository and only need the YAZ runtime library (libyaz5) installed.
+The 1.x packages remain available.
+
+* Publish releases to Index Data's Maven repository from GitHub Actions
+when a release tag is pushed.
 
 * Test with Java 25 on Linux, Windows and macOS in GitHub Actions.
 
