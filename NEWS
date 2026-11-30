@@ -1,4 +1,4 @@
---- 2.0.0 (unreleased)
+--- 2.0.0 2026/11/30
 
 * Replace the SWIG-generated JNI bindings with the Java Foreign Function
 and Memory API. yaz4j now calls the YAZ shared library directly and no
