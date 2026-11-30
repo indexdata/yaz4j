@@ -14,9 +14,6 @@ the Java Servlet technology.
 
 ### COMPILING AND INSTALLING YAZ4J
 
-Yaz4j is still an experimental piece of software and as such is not distributed
-via Index Data's public Debian Apt repository.
-
 yaz4j is a pure-Java library. It calls the YAZ shared library directly using
 the Java Foreign Function and Memory API, so there is no native component of
 yaz4j itself to build or install. All you need at runtime is Java 22 or later
@@ -250,8 +247,6 @@ issuing the following request with your browser or curl
 That's it! You just built yourself a HTTP-to-Z39.50 gateway! Just be careful
 with exposing it to the outside world - it's not very secure and could be 
 easily exploited. The source code and the gateway's Maven project is available 
-in the Yaz4j's Git repo under `examples/zgate`. In the meantime, Index Data 
-is working on a Debian/Ubuntu package to make the installation of Yaz4j and 
-Tomcat configuration greatly simplified - so stay tuned!. If you are interested 
+in the Yaz4j's Git repo under `examples/zgate`. If you are interested 
 in Windows support - e.g. Visual Studio based build or an installer - please 
 let us know. 

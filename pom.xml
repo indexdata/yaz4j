@@ -95,17 +95,19 @@
            Java builds so they do not overwrite Maven's compiled classes.
         2. Prepare the release, selecting the release and next development versions:
              mvn -DautoVersionSubmodules=true release:clean release:prepare
-        3. Build from the local release tag and publish artifacts and documentation:
-             mvn release:perform -Darguments="-Dmaven.site.chmod=false"
-           The arguments option passes the site setting to the forked Maven build.
+        3. Push the release tag, and the release commits on a branch for a
+           pull request to master:
+             git push origin <branch> v<version>
+           Pushing the tag runs the Publish workflow
+           (.github/workflows/publish.yaml), which builds the tag and deploys
+           it to Index Data's Maven repository. To publish an existing tag
+           again, run the workflow by hand from the Actions tab.
+        4. Optionally publish the documentation site from the release tag
+           (requires SSH access to the site host):
+             git checkout v<version>
+             mvn site site:deploy -Dmaven.site.chmod=false
            Disable chmod because the deployment account can write to the site
            directory but does not own it and cannot change its permissions.
-        4. Verify the published artifacts, then push the release commits and tag.
-
-        Keep release.properties until publishing is complete. To retry only the
-        documentation upload, run this from target/checkout:
-             mvn site:deploy -Dmaven.site.chmod=false
-        SSH access is required for both destinations in distributionManagement.
       -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -190,6 +192,42 @@
     <system>GitHub</system>
     <url>http://github.com/indexdata/yaz4j/issues</url>
   </issueManagement>
+  <profiles>
+    <!-- Attaches sources and javadoc JARs; used by the Publish workflow. -->
+    <profile>
+      <id>release</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-source-plugin</artifactId>
+            <version>3.3.1</version>
+            <executions>
+              <execution>
+                <id>attach-sources</id>
+                <goals>
+                  <goal>jar-no-fork</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-javadoc-plugin</artifactId>
+            <version>3.12.0</version>
+            <executions>
+              <execution>
+                <id>attach-javadocs</id>
+                <goals>
+                  <goal>jar</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
   <distributionManagement>
     <repository>
       <uniqueVersion>true</uniqueVersion>

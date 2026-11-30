@@ -44,34 +44,59 @@ public class DinosaurTest {
 
 # Installation
 
-Index Data provides a Maven repository with the artifact
-for development as well as a Debian packages for the most
-recent Debian and Ubuntu distributions.
+yaz4j is a Java library that you add to your application as a Maven or
+Gradle dependency. It also needs the 64-bit [YAZ] runtime library on the
+machine where the application runs.
 
-## Debian/Ubuntu
+## YAZ runtime library
 
-The easiest way to install the package is to enable Index Data's
-APT. For Debian refer to
-[README](https://ftp.indexdata.com/pub/yaz4j/debian/README).
-For Ubuntu refer to
-[README](https://ftp.indexdata.com/pub/yaz4j/ubuntu/README).
-When done, proceed with
+- Debian/Ubuntu: `sudo apt install libyaz5`. For the latest YAZ, enable
+  Index Data's APT repository first (see the
+  [Debian](https://ftp.indexdata.com/pub/yaz/debian/README) or
+  [Ubuntu](https://ftp.indexdata.com/pub/yaz/ubuntu/README) README).
+- macOS: `brew install yaz`.
+- Windows: install the
+  [64-bit YAZ package for Windows](https://ftp.indexdata.com/pub/yaz/win64/).
+  32-bit YAZ cannot be used, because yaz4j requires a 64-bit JVM.
 
-    sudo apt update
-    sudo apt install yaz4j
+See [Running](#running) for how yaz4j finds the library.
 
-The package depends on the distribution's default Java runtime if it is
-Java 22 or later, and otherwise on any Java 22 or later runtime, such as
-OpenJDK 25. The newer runtime then becomes the `java` command, unless the
-system has been set to use a specific older Java with `update-alternatives`.
-In that case, run applications with the newer Java binary, for example
-`/usr/lib/jvm/java-25-openjdk-amd64/bin/java`, or select it with
-`sudo update-alternatives --config java`.
+## Maven
 
-## Windows
+yaz4j is published to Index Data's Maven repository. Add the repository
+under `<repositories>` in your pom.xml:
 
-Install the [64-bit YAZ package for Windows](https://ftp.indexdata.com/pub/yaz/win64/).
-32-bit YAZ cannot be used, because yaz4j requires a 64-bit JVM.
+    <repository>
+      <id>indexdata</id>
+      <name>Index Data</name>
+      <url>https://maven.indexdata.com/</url>
+    </repository>
+
+and the dependency under `<dependencies>`:
+
+    <dependency>
+      <groupId>org.yaz4j</groupId>
+      <artifactId>yaz4j</artifactId>
+      <version>VERSION</version>
+    </dependency>
+
+## Gradle
+
+    repositories {
+      maven { url = uri("https://maven.indexdata.com/") }
+    }
+
+    dependencies {
+      implementation("org.yaz4j:yaz4j:VERSION")
+    }
+
+## Web applications
+
+yaz4j includes a trivial HTTP to Z39.50 gateway under `examples/zgate`
+that shows how to use yaz4j in a servlet. The example places the yaz4j JAR
+in the servlet container's `lib` directory and declares the dependency with
+`<scope>provided</scope>`, so YAZ is loaded once per JVM rather than each
+time a web application is deployed.
 
 # Compilation from source
 
@@ -157,37 +182,6 @@ String record = yazPool.submit(() -> {
 
 Copy the data you need, as `render()` does here, before the connection is
 closed, because closing a connection also closes its result sets and records.
-
-## Using Maven
-
-If you are using Maven to build your application you can include Index Data's
-Maven repository and include yaz4j as a dependency in your jar or war project.
-
-You still need the [YAZ] runtime (`apt install libyaz5` or similar)
-
-Index Data's Maven repository (put under `<repositories/>` in pom.xml):
-
-    <repository>
-      <id>indexdata</id>
-      <name>Index Data</name>
-      <url>https://maven.indexdata.com/</url>
-    </repository>
-
-yaz4j API dependency (put under `<dependencies/>` in pom.xml):
-
-    <dependency>
-      <groupId>org.yaz4j</groupId>
-      <artifactId>yaz4j</artifactId>
-      <version>VERSION</version>
-      <scope>provided</scope>
-    </dependency>
-
-It's crucial that the scope of this dependency is set to `provided` for web
-application type projects, otherwise the library would end up packaged in 
-the .war archive and we wouldn't want that.
-
-yaz4j includes a trivial HTTP to Z39.50 gateway under `examples/zgate` that shows
-best how to use yaz4j in a servlet.
 
 [yaz4j]: https://www.indexdata.com/yaz4j
 

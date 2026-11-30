@@ -1,0 +1,93 @@
+name: Publish
+
+# Publishes a release to Index Data's Maven repository when its tag
+# (v1.2.3, created by mvn release:prepare) is pushed. Run it by hand
+# from the Actions tab to publish an existing tag again.
+#
+# Required secrets:
+#   MAVEN_SSH_KEY          private key of the deployment account
+#   MAVEN_SSH_USER         user name of the deployment account
+#   MAVEN_SSH_KNOWN_HOSTS  known_hosts line(s) for maven.indexdata.com
+#                          (ssh-keyscan maven.indexdata.com, verified)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish, for example v2.0.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish to maven.indexdata.com
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: maven
+
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          java-version: '25'
+          distribution: temurin
+          cache: maven
+
+      - name: Check that the tag matches the project version
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          version=$(mvn --batch-mode --quiet help:evaluate -Dexpression=project.version -DforceStdout)
+          echo "Tag $TAG, project version $version"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match project version $version"
+            exit 1
+          fi
+
+      # The yaz package provides yaz-ztest, which the tests run as a server,
+      # and pulls in the YAZ runtime library.
+      - name: Install YAZ
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends yaz
+
+      # distributionManagement uses scpexe, which runs the system ssh and scp.
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.MAVEN_SSH_KEY }}
+          SSH_USER: ${{ secrets.MAVEN_SSH_USER }}
+          SSH_KNOWN_HOSTS: ${{ secrets.MAVEN_SSH_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/maven_deploy
+          chmod 600 ~/.ssh/maven_deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host maven.indexdata.com
+            User $SSH_USER
+            IdentityFile ~/.ssh/maven_deploy
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          EOF
+
+      - name: Build, test and deploy
+        run: mvn --batch-mode --no-transfer-progress -Prelease deploy
+
+      - name: Remove the SSH key
+        if: always()
+        run: rm -f ~/.ssh/maven_deploy
