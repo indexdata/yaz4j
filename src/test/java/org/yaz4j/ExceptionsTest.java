@@ -173,8 +173,7 @@ public class ExceptionsTest {
       conn.search(new CQLQuery("9"));
       fail("search should fail");
     } catch (ZoomException ze) {
-      // Still a Bib1Exception, for compatibility with earlier releases.
-      assertTrue(ze instanceof Bib1Exception);
+      assertEquals(SRUDiagnosticException.class, ze.getClass());
       assertEquals("SRU diagnostic: Error Code = 8 (Unsupported parameter): foo",
         ze.getMessage());
       assertEquals(8, ze.getCode());
@@ -193,8 +192,7 @@ public class ExceptionsTest {
       conn.search(new CQLQuery("9"));
       fail("search should fail");
     } catch (ZoomException ze) {
-      // Still a Bib1Exception, for compatibility with earlier releases.
-      assertTrue(ze instanceof Bib1Exception);
+      assertEquals(HTTPException.class, ze.getClass());
       assertEquals("HTTP error: Error Code = 404 (Not Found)", ze.getMessage());
       assertEquals(404, ze.getCode());
       assertEquals("HTTP", ze.getDiagnosticSet());
