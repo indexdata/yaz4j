@@ -1,5 +1,5 @@
 NAME=yaz4j
 DEBIAN_DIST="bookworm trixie"
 UBUNTU_DIST="jammy noble resolute"
-VERSION=1.6.1
+VERSION=1.7.0
 DEB_TARGETS=amd64
