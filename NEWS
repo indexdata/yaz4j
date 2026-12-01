@@ -24,6 +24,11 @@ YAZ does not need to be on PATH.
 native calls. The yaz4j JAR manifest enables native access when the JAR
 is run directly with java -jar.
 
+* Web applications can include yaz4j in their WAR files. yaz4j 1.x had
+to be installed in the servlet container's lib directory, because a JNI
+library can be loaded by only one class loader. The Foreign Function and
+Memory API does not have this restriction.
+
 * Remove LoadLib and the bundle Maven profile, which embedded the native
 library in the JAR. The unix and win Maven profiles are also removed.
 
