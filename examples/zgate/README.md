@@ -1,169 +1,178 @@
-BUILDING A SIMPLE HTTP-TO-Z39.50 GATEWAY USING YAZ4J AND TOMCAT
-===============================================================
+# Building a simple HTTP-to-Z39.50 gateway using yaz4j and Tomcat
 
-[Yaz4j](http://www.indexdata.com/yaz4j) is a wrapper library over the 
-client-specific parts of YAZ, a C-based Z39.50 toolkit, and allows you to use 
-the ZOOM API directly from Java. The initial version of Yaz4j has been written
-by Rob Styles from [Talis](http://www.talis.com) and the project is now 
+[yaz4j](https://www.indexdata.com/yaz4j) is a wrapper library over the
+client-specific parts of YAZ, a C-based Z39.50 toolkit, and allows you to use
+the ZOOM API directly from Java. The initial version of yaz4j has been written
+by Rob Styles from [Talis](https://talis.com) and the project is now
 developed and maintained at Index Data.
-[ZOOM](http://zoom.z3950.org/api/zoom-current.html) is a relatively straightforward 
-API, and with a few lines of code you can write a basic application that can 
-establish a connection to a Z39.50 server. 
-Here we will build a very simple HTTP-to-Z39.50 gateway using Yaz4j and 
+[ZOOM](http://zoom.z3950.org/api/zoom-current.html) is a relatively straightforward
+API, and with a few lines of code you can write a basic application that can
+establish a connection to a Z39.50 server.
+Here we will build a very simple HTTP-to-Z39.50 gateway using yaz4j and
 the Java Servlet technology.
 
-### COMPILING AND INSTALLING YAZ4J
+## Compiling and installing yaz4j
 
 yaz4j is a pure-Java library. It calls the YAZ shared library directly using
 the Java Foreign Function and Memory API, so there is no native component of
 yaz4j itself to build or install. All you need at runtime is Java 22 or later
 and the YAZ runtime library.
 
-(See the complete build instructions in the README document included in the
-distribution.)
+(See the complete build instructions in the [README](../../README.md) of
+yaz4j.)
 
 As a prerequisite, to complete the build process you will need JDK 22 or later,
 Apache Maven and the YAZ runtime library installed on your machine. On
 Debian/Ubuntu you can get the YAZ library via apt:
 
-    apt-get install libyaz5
+```sh
+apt-get install libyaz5
+```
 
 On macOS with Homebrew use `brew install yaz`. On Windows use the YAZ Windows
 installer.
 
-The Yaz4j source code can be checked-out from our 
+The yaz4j source code can be checked out from our
 [GitHub repository](https://github.com/indexdata/yaz4j). Assuming that
 you have Git installed on your machine, you can do that with:
 
-    git clone https://github.com/indexdata/yaz4j.git
+```sh
+git clone https://github.com/indexdata/yaz4j.git
+```
 
 To build the library and install it into your local Maven repository, invoke
 the following commands:
 
-    cd yaz4j
-    mvn install
+```sh
+cd yaz4j
+mvn install
+```
 
 That's it. If the build has completed successfully, you end up with a single,
-OS-independent jar archive (yaz4j/target/yaz4j-VERSION.jar). If we were
+OS-independent jar archive (`yaz4j/target/yaz4j-VERSION.jar`). If we were
 writing a command line Java application, like any other external Java library,
 the jar would have to be placed on your application classpath. yaz4j finds the
 YAZ library in the standard system locations. If YAZ is installed elsewhere,
-add its library directory to the java.library.path system property. Calling
+add its library directory to the `java.library.path` system property. Calling
 native code is a restricted operation in Java, so also enable native access to
 avoid warnings:
 
-    java --enable-native-access=ALL-UNNAMED -cp /path/to/yaz4j-*.jar MyApp
-    java --enable-native-access=ALL-UNNAMED \
-      -Djava.library.path=/path/to/yaz/lib -cp /path/to/yaz4j-*.jar MyApp
+```sh
+java --enable-native-access=ALL-UNNAMED -cp /path/to/yaz4j-*.jar MyApp
+java --enable-native-access=ALL-UNNAMED \
+  -Djava.library.path=/path/to/yaz/lib -cp /path/to/yaz4j-*.jar MyApp
+```
 
-### SETTING UP THE DEVELOPMENT ENVIRONMENT
+## Setting up the development environment
 
-Setting up a development/runtime environment for a web (servlet) application is 
-a bit more complicated, because you are not invoking the JVM directly, but the 
+Setting up a development/runtime environment for a web (servlet) application is
+a bit more complicated, because you are not invoking the JVM directly, but the
 servlet container (e.g. Apache Tomcat) run-script is doing that for you. The
 easiest way to pass the JVM options in Tomcat is by editing (create it if it
-does not exist) the `CATALINA_HOME/bin/setenv.sh` (setenv.bat on Windows)
+does not exist) the `CATALINA_HOME/bin/setenv.sh` (`setenv.bat` on Windows)
 script and putting the following lines in there:
 
-    CATALINA_OPTS="$CATALINA_OPTS --enable-native-access=ALL-UNNAMED"
-    export CATALINA_OPTS
+```sh
+CATALINA_OPTS="$CATALINA_OPTS --enable-native-access=ALL-UNNAMED"
+export CATALINA_OPTS
+```
 
 If YAZ is not installed in a standard system location, also add
-`-Djava.library.path=/path/to/yaz/lib` to CATALINA_OPTS.
+`-Djava.library.path=/path/to/yaz/lib` to `CATALINA_OPTS`.
 
 On Windows:
 
-    set CATALINA_OPTS=%CATALINA_OPTS% --enable-native-access=ALL-UNNAMED
+```bat
+set CATALINA_OPTS=%CATALINA_OPTS% --enable-native-access=ALL-UNNAMED
+```
 
 Next, install the yaz4j jar by placing it in Tomcat's `lib` directory
-(CATALINA_HOME/lib) rather than packaging it inside your web application's
+(`CATALINA_HOME/lib`) rather than packaging it inside your web application's
 .war file. This way the YAZ library is loaded once per JVM and shared by all
 web applications, instead of being loaded again each time a webapp is
 deployed. This is why the yaz4j dependency is declared with the `provided`
 scope below.
 
-### WRITING A SERVLET-BASED GATEWAY
+## Writing a servlet-based gateway
 
-With your servlet environment set up, all that is left is to write the actual 
-application (peanuts :)). At Index Data we use Maven for managing builds of our 
-Java software components, but Maven is also a great tool for quickly starting up 
+With your servlet environment set up, all that is left is to write the actual
+application (peanuts :)). At Index Data we use Maven for managing builds of our
+Java software components, but Maven is also a great tool for quickly starting up
 a project. To generate a skeleton for our webapp use the Maven archetype plugin:
 
-    mvn -DarchetypeVersion=1.0.1 -Darchetype.interactive=false \
-    -DarchetypeArtifactId=webapp-jee5 -DarchetypeGroupId=org.codehaus.mojo.archetypes \ 
-    -Dpackage=com.indexdata.zgate -DgroupId=com.indexdata -DartifactId=zgate \ 
-    archetype:generate --batch-mode
+```sh
+mvn -DarchetypeVersion=1.0.1 -Darchetype.interactive=false \
+  -DarchetypeArtifactId=webapp-jee5 -DarchetypeGroupId=org.codehaus.mojo.archetypes \
+  -Dpackage=com.indexdata.zgate -DgroupId=com.indexdata -DartifactId=zgate \
+  archetype:generate --batch-mode
+```
 
 This will generate a basic webapp project structure:
 
-<blockquote>
-
+```
 |-- pom.xml
 `-- src
-|-- main
-|   |-- java
-|   |   `-- com
-|   |       `-- indexdata
-|   |           `-- zgate
-|   `-- webapp
-|       |-- WEB-INF
-|       |   `-- web.xml
-|       `-- index.jsp
-`-- test
-    `-- java
-        `-- com
-            `-- indexdata
-                `-- zgate
+    |-- main
+    |   |-- java
+    |   |   `-- com
+    |   |       `-- indexdata
+    |   |           `-- zgate
+    |   `-- webapp
+    |       |-- WEB-INF
+    |       |   `-- web.xml
+    |       `-- index.jsp
+    `-- test
+        `-- java
+            `-- com
+                `-- indexdata
+                    `-- zgate
+```
 
-</blockquote>
-
-Maven has already added basic JEE APIs for web development as the project 
-dependencies, we need to do the same for yaz4j, so edit the `pom.xml` and 
+Maven has already added basic JEE APIs for web development as the project
+dependencies, we need to do the same for yaz4j, so edit the `pom.xml` and
 add the following lines in the `dependencies` section:
 
-<blockcode type="xml">
-
+```xml
 <dependency>
   <groupId>org.yaz4j</groupId>
   <artifactId>yaz4j</artifactId>
   <version>VERSION</version>
   <scope>provided</scope>
 </dependency>
-
-</blockcode>
+```
 
 It's crucial that the scope of this dependency is set to `provided` otherwise
 the library would end up packaged in the .war archive and we don't want that.
 
-The implementation of our simple gateway will be contained in a single servlet -
-`ZGateServlet` - which we need to place under `src/main/webapp/com/indexdata/zgate.` 
-The gateway will work by answering HTTP GET requests and will be controlled 
-solely by HTTP parameters, the servlet doGet method is shown below:
+The implementation of our simple gateway will be contained in a single servlet,
+`ZgateServlet`, which we need to place under
+`src/main/java/com/indexdata/zgate`. The gateway will work by answering HTTP
+GET requests and will be controlled solely by HTTP parameters. The servlet's
+`doGet` method is shown below:
 
-<blockcode type="java">
-
+```java
 protected void doGet(HttpServletRequest request, HttpServletResponse response)
   throws ServletException, IOException {
     String zurl = request.getParameter("zurl");
-    if (zurl == null || zurl.isEmpty()) { 
-      response.sendError(400, "Missing parameter 'zurl'"); 
-      return; 
+    if (zurl == null || zurl.isEmpty()) {
+      response.sendError(400, "Missing parameter 'zurl'");
+      return;
     }
 
     String query = request.getParameter("query");
-    if (query == null || query.isEmpty()) { 
-      response.sendError(400, "Missing parameter 'query'"); 
-      return; 
+    if (query == null || query.isEmpty()) {
+      response.sendError(400, "Missing parameter 'query'");
+      return;
     }
 
     String syntax = request.getParameter("syntax");
-    if (syntax == null || syntax.isEmpty()) { 
-      response.sendError(400, "Missing parameter 'syntax'"); 
-      return; 
+    if (syntax == null || syntax.isEmpty()) {
+      response.sendError(400, "Missing parameter 'syntax'");
+      return;
     }
 
     int maxrecs=10;
-    if (request.getParameter("maxrecs") != null 
+    if (request.getParameter("maxrecs") != null
       && !request.getParameter("maxrecs").isEmpty()) {
       try {
         maxrecs = Integer.parseInt(request.getParameter("maxrecs"));
@@ -197,18 +206,18 @@ protected void doGet(HttpServletRequest request, HttpServletResponse response)
       con.close();
     }
   }
+```
 
-</blockcode>
+With the code in place we can try to compile the project:
 
-With the code in-place we can try to compile the project:
+```sh
+mvn compile
+```
 
-    mvn compile
+If all is OK, the next step is to register our servlet and map it to a URL in
+`src/main/webapp/WEB-INF/web.xml`:
 
-If all is OK, the next step is to register our servlet and map it to an URL in 
-src/main/webapp/WEB-INF/web.xml:
-
-<blockcode type="xml">
-
+```xml
 <servlet>
   <servlet-name>ZgateServlet</servlet-name>
   <servlet-class>com.indexdata.zgate.ZgateServlet</servlet-class>
@@ -217,36 +226,32 @@ src/main/webapp/WEB-INF/web.xml:
   <servlet-name>ZgateServlet</servlet-name>
   <url-pattern>/zgate</url-pattern>
 </servlet-mapping>
+```
 
-</blockcode>
-
-On top of that, we will also make sure that our servlet is automatically 
+On top of that, we will also make sure that our servlet is automatically
 triggered when accessing the root path of our application:
 
-<blockcode type="xml">
-
+```xml
 <welcome-file-list>
   <welcome-file>zgate</welcome-file>
   <welcome-file>index.jsp</welcome-file>
 </welcome-file-list>
-
-</blockcode>
+```
 
 Now we are ready to build our webapp:
 
-    mvn package
+```sh
+mvn package
+```
 
 The resulting .war archive is located under `target/zgate.war`, we can deploy
-it on Tomcat (e.g. by using the `/admin` Tomcat admin  console) and test by 
-issuing the following request with your browser or curl 
+it on Tomcat (e.g. by using the `/admin` Tomcat admin console) and test by
+issuing the following request with your browser or curl
 (assuming Tomcat is running on localhost:8080):
 
     http://localhost:8080/zgate/?zurl=z3950.loc.gov:7090/voyager&query=@attr%201=7%200253333490&syntax=usmarc
 
-
 That's it! You just built yourself a HTTP-to-Z39.50 gateway! Just be careful
-with exposing it to the outside world - it's not very secure and could be 
-easily exploited. The source code and the gateway's Maven project is available 
-in the Yaz4j's Git repo under `examples/zgate`. If you are interested 
-in Windows support - e.g. Visual Studio based build or an installer - please 
-let us know. 
+with exposing it to the outside world - it's not very secure and could be
+easily exploited. The complete source code and Maven project of the gateway
+are in this directory (`examples/zgate` in the yaz4j Git repository).
