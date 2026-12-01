@@ -67,32 +67,65 @@ java --enable-native-access=ALL-UNNAMED \
 
 Setting up a development/runtime environment for a web (servlet) application is
 a bit more complicated, because you are not invoking the JVM directly, but the
-servlet container (e.g. Apache Tomcat) run-script is doing that for you. The
-easiest way to pass the JVM options in Tomcat is by editing (create it if it
-does not exist) the `CATALINA_HOME/bin/setenv.sh` (`setenv.bat` on Windows)
-script and putting the following lines in there:
+servlet container (e.g. Apache Tomcat) run-script is doing that for you.
+
+The yaz4j jar is packaged inside the web application's .war file, like any
+other dependency. Several web applications in the same Tomcat can each include
+their own copy, and be redeployed, because they all share the one YAZ library
+loaded in the JVM. Alternatively, place the yaz4j jar in Tomcat's `lib`
+directory (`CATALINA_HOME/lib`) and declare the dependency with the `provided`
+scope, so that all web applications share one copy of yaz4j too.
+
+### Enabling native access
+
+yaz4j calls YAZ through restricted methods of the Java Foreign Function and
+Memory API. Unless native access is enabled for the code that calls them,
+Java 22 to 25 print a warning the first time yaz4j loads YAZ:
+
+```
+WARNING: A restricted method in java.lang.foreign.SymbolLookup has been called
+WARNING: java.lang.foreign.SymbolLookup::libraryLookup has been called by org.yaz4j.ZoomNative in an unnamed module (file:.../yaz4j-VERSION.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+```
+
+Classes loaded from a web application's `WEB-INF/lib` or from Tomcat's `lib`
+directory belong to unnamed modules, so the only option that enables native
+access for them is `--enable-native-access=ALL-UNNAMED`. It applies to all
+code in unnamed modules, including every web application in the container.
+Naming the yaz4j module, `--enable-native-access=org.yaz4j`, has no effect
+there: Java prints `Unknown module: org.yaz4j` and the warning above.
+
+Tomcat 11 already starts the JVM with `--enable-native-access=ALL-UNNAMED`
+(see `catalina.sh` and `catalina.bat`), so there is nothing to do. For Tomcat 9
+and 10.1, edit (create it if it does not exist) the
+`CATALINA_HOME/bin/setenv.sh` script and put the following lines in there:
 
 ```sh
 CATALINA_OPTS="$CATALINA_OPTS --enable-native-access=ALL-UNNAMED"
 export CATALINA_OPTS
 ```
 
-If YAZ is not installed in a standard system location, also add
-`-Djava.library.path=/path/to/yaz/lib` to `CATALINA_OPTS`.
-
-On Windows:
+On Windows, put this in `CATALINA_HOME\bin\setenv.bat`:
 
 ```bat
 set CATALINA_OPTS=%CATALINA_OPTS% --enable-native-access=ALL-UNNAMED
 ```
 
-The yaz4j jar itself is packaged inside the web application's .war file,
-like any other dependency. Several web applications in the same Tomcat can
-each include their own copy, and be redeployed, because all of them share
-the one YAZ library loaded in the JVM. If you prefer, you can instead place
-the yaz4j jar in Tomcat's `lib` directory (`CATALINA_HOME/lib`) and declare
-the dependency with the `provided` scope, so that all web applications share
-one copy of yaz4j too.
+If YAZ is not installed in a standard system location, also add
+`-Djava.library.path=/path/to/yaz/lib` to `CATALINA_OPTS`.
+
+To enable native access for yaz4j only, load it from the JVM's module path
+instead, where it is the named module `org.yaz4j`:
+
+```sh
+CATALINA_OPTS="$CATALINA_OPTS --module-path /path/to/yaz4j.jar --add-modules org.yaz4j --enable-native-access=org.yaz4j"
+```
+
+Web applications then use this copy of yaz4j, so they must not include their
+own: declare the dependency with the `provided` scope and leave the jar out of
+Tomcat's `lib` directory. This makes no difference on Tomcat 11, whose scripts
+enable native access for all unnamed modules anyway.
 
 ## Writing a servlet-based gateway
 
