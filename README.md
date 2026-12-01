@@ -92,18 +92,13 @@ and the dependency under `<dependencies>`:
 
 ## Web applications
 
-A web application can include yaz4j in its WAR like any other
-dependency. Any number of web applications in the same servlet container
-can use yaz4j, and be redeployed, because the Foreign Function and Memory
-API, unlike JNI in yaz4j 1.x, can load the YAZ library from more than one
-class loader. Alternatively, place the yaz4j JAR in the servlet
-container's `lib` directory and declare the dependency with
-`<scope>provided</scope>`, to share one copy between web applications.
-Either way, start the servlet container with
-`--enable-native-access=ALL-UNNAMED`.
+Unlike the JNI-based yaz4j 1.x, which had to be installed in the servlet
+container's `lib` directory, yaz4j can be bundled in a web application's
+WAR like any other dependency.
 
-yaz4j includes a trivial HTTP to Z39.50 gateway under `examples/zgate`
-that shows how to use yaz4j in a servlet.
+yaz4j includes a trivial HTTP to Z39.50 gateway under
+[examples/zgate](examples/zgate), which also describes how to enable
+native access in a servlet container.
 
 # Compilation from source
 
