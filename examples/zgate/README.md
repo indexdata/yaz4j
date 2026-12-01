@@ -86,12 +86,13 @@ On Windows:
 set CATALINA_OPTS=%CATALINA_OPTS% --enable-native-access=ALL-UNNAMED
 ```
 
-Next, install the yaz4j jar by placing it in Tomcat's `lib` directory
-(`CATALINA_HOME/lib`) rather than packaging it inside your web application's
-.war file. This way the YAZ library is loaded once per JVM and shared by all
-web applications, instead of being loaded again each time a webapp is
-deployed. This is why the yaz4j dependency is declared with the `provided`
-scope below.
+The yaz4j jar itself is packaged inside the web application's .war file,
+like any other dependency. Several web applications in the same Tomcat can
+each include their own copy, and be redeployed, because all of them share
+the one YAZ library loaded in the JVM. If you prefer, you can instead place
+the yaz4j jar in Tomcat's `lib` directory (`CATALINA_HOME/lib`) and declare
+the dependency with the `provided` scope, so that all web applications share
+one copy of yaz4j too.
 
 ## Writing a servlet-based gateway
 
@@ -137,12 +138,8 @@ add the following lines in the `dependencies` section:
   <groupId>org.yaz4j</groupId>
   <artifactId>yaz4j</artifactId>
   <version>VERSION</version>
-  <scope>provided</scope>
 </dependency>
 ```
-
-It's crucial that the scope of this dependency is set to `provided` otherwise
-the library would end up packaged in the .war archive and we don't want that.
 
 The implementation of our simple gateway will be contained in a single servlet,
 `ZgateServlet`, which we need to place under
